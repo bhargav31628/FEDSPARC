@@ -1,0 +1,21 @@
+project: fedsparc
+class_mapping: configs/class_mapping.json   # identical on every device
+embedding_dim: 256        # d (must be >= number of classes for the ETF anchors)
+anchor_seed: 0            # fixes the ETF anchors; every device derives the same anchors from (C, d, seed)
+student_init_seed: 0      # every lab starts its student from the SAME initial weights (required for FedAvg)
+scale: 16.0               # anchor-logit scale s
+image_size: 224
+bits_avg: 4               # average bits per packet component (water-filling spends this budget)
+version: v1               # encoder version tag carried by every packet
+n_threshold: 50           # N < 50 labs -> per-lab trust (HPDA mode); N >= 50 -> grouped trust
+server:
+  url: http://MAC_IP:8000   # <- put the Mac's IP (ipconfig getifaddr en0)
+  key: change-me            # <- same value as FEDSPARC_KEY on the Mac
+stage1:
+  teacher_epochs: 10
+  distill: {epochs: 5, alpha: 1.0, beta: 1.0, gamma: 1.0, T: 2.0}
+stage3:
+  M: 6                    # group cap in group mode
+  delta: auto             # retained-class threshold (validated; 0.02-0.1 typical)
+  beta: 20                # shrinkage strength (held-out selection available)
+audit: {zthr: 1.0, min_votes: 2}
