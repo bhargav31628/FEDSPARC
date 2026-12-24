@@ -24,14 +24,19 @@ def check_update(state, ref):
         if v.dtype != r.dtype: raise AggregationError(f"dtype mismatch for {k}: {v.dtype} vs {r.dtype}")
         if v.dtype.is_floating_point and not torch.isfinite(v).all(): raise AggregationError(f"NaN or infinity in {k}: training diverged, lower the learning rate")
 
-def fedavg(models):
-    """theta_G = sum_j (n_j / N) theta_j. Integer buffers (num_batches_tracked) are summed. Returns (state_dict, report)."""
-    validate(models); N = float(sum(m["n"] for m in models)); out = {}
+def lab_weights(ns, how="photos"):
+    """Share of each lab in the average: photos = n_j / N (classic FedAvg), sqrt = softened, equal = 1 / labs."""
+    if how not in ("photos", "sqrt", "equal"): raise AggregationError(f"unknown weighting {how!r}: use photos, sqrt or equal")
+    w = [dict(photos=float(n), sqrt=float(n) ** 0.5, equal=1.0)[how] for n in ns]; return [x / sum(w) for x in w]
+
+def fedavg(models, weighting="photos"):
+    """theta_G = sum_j w_j theta_j, with w_j from lab_weights. Integer buffers (num_batches_tracked) are summed. Returns (state_dict, report)."""
+    validate(models); N = sum(m["n"] for m in models); w = lab_weights([m["n"] for m in models], weighting); out = {}
     for k, v0 in models[0]["state"].items():
-        if v0.dtype.is_floating_point: out[k] = sum(m["state"][k].double() * (m["n"] / N) for m in models).to(v0.dtype)
+        if v0.dtype.is_floating_point: out[k] = sum(m["state"][k].double() * wj for m, wj in zip(models, w)).to(v0.dtype)
         else: out[k] = sum(m["state"][k] for m in models)
     ref = models[0]
-    return out, dict(arch=ref["arch"], d=ref["d"], anchor_hash=ref["anchor_hash"], class_hash=ref["class_hash"], n=int(N), contributors=len(models))
+    return out, dict(arch=ref["arch"], d=ref["d"], anchor_hash=ref["anchor_hash"], class_hash=ref["class_hash"], n=int(N), contributors=len(models), weights=[round(x, 4) for x in w])
 
 def aggregate_by_family(models):
     """Group by architecture and aggregate each family separately; never mixes architectures."""

@@ -1,6 +1,6 @@
 # datasets/
 
-Image data is **not** committed (see `.gitignore`). Expected layout (ImageFolder style, class folder names must match `configs/class_mapping.json`):
+Image data is **not** committed (see `.gitignore`). Expected layout (ImageFolder style, class folder names must match the list named by `class_mapping` in `configs/experiment.yaml`). The current default is `datasets/field/`, made by `scripts/build_field_data.py`:
 
 ```
 datasets/

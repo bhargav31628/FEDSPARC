@@ -1,5 +1,5 @@
 project: fedsparc
-class_mapping: configs/class_mapping.json   # identical on every device
+class_mapping: configs/class_mapping_field.json   # 26 classes, Tanzania + Ghana. PlantVillage/PlantDoc runs: configs/class_mapping.json. Identical on every device
 embedding_dim: 256        # d (must be >= number of classes for the ETF anchors)
 anchor_seed: 0            # fixes the ETF anchors; every device derives the same anchors from (C, d, seed)
 student_init_seed: 0      # every lab starts its student from the SAME initial weights (required for FedAvg)
@@ -13,16 +13,22 @@ server:
   key: change-me            # <- same value as FEDSPARC_KEY on the Mac
 stage1:
   teacher_epochs: 10
+  balance: 1.0            # class-imbalance correction in every lab loss (stage1/balance.py). 1 = full, 0 = only leave out classes the lab lacks, null = off
   distill: {epochs: 5, alpha: 1.0, beta: 1.0, gamma: 1.0, T: 2.0}   # epochs: only for the one-shot `distill` command
 federated:                # synchronous rounds run by the Mac; read once by scripts/start_federated.py
   rounds: 12
   local_epochs: 1         # epochs each Jetson trains between two averages (more = classes held by one lab get lost)
   labs: [lab1, lab2]      # a round closes only when every lab listed here has uploaded
+  weighting: equal        # how much each lab counts in the average: equal | photos (classic FedAvg) | sqrt. With `photos` a big lab drowns out a small one
   pretrained: true        # start the global students from ImageNet weights
   lr: 0.001
   lr_final: 0.0003        # used for the last quarter of the rounds
 stage3:
   M: 6                    # group cap in group mode
+  adabn_strength: 0.25    # 1 = classic AdaBN, 0 = off. Full strength hurt farms that have only a few classes
+  class_threshold: 0.3    # stepwise class selection: drop classes whose share is below this / (classes still in play). 0 = keep every class
+  self_train: false       # EXPERIMENTAL: fine-tune on the farm's unlabelled photos. Helped a clean farm, hurt a field farm in our tests
+  self_train_cfg: {rounds: 5, lr: 0.00002, share: [0.3, 0.5], mix: 0.3}
   delta: auto             # retained-class threshold (validated; 0.02-0.1 typical)
   beta: 20                # shrinkage strength (held-out selection available)
 audit: {zthr: 1.0, min_votes: 2}

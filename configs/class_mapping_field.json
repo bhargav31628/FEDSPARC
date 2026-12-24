@@ -1,0 +1,31 @@
+{
+ "_note": "26 classes: Tanzania (Zenodo 15685236, 15685315) + Ghana (Mendeley bwh3zbpkpv). Built for scripts/build_field_data.py. Index = class id; identical on EVERY device.",
+ "classes": [
+  "Bean___anthracnose",
+  "Bean___healthy",
+  "Bean___rust",
+  "Cashew___anthracnose",
+  "Cashew___gummosis",
+  "Cashew___healthy",
+  "Cashew___leaf_miner",
+  "Cashew___red_rust",
+  "Cassava___bacterial_blight",
+  "Cassava___brown_spot",
+  "Cassava___green_mite",
+  "Cassava___healthy",
+  "Cassava___mosaic",
+  "Maize___fall_armyworm",
+  "Maize___grasshopper",
+  "Maize___healthy",
+  "Maize___leaf_beetle",
+  "Maize___leaf_blight",
+  "Maize___leaf_spot",
+  "Maize___lethal_necrosis",
+  "Maize___streak_virus",
+  "Tomato___healthy",
+  "Tomato___leaf_blight",
+  "Tomato___leaf_curl",
+  "Tomato___septoria_leaf_spot",
+  "Tomato___verticillium_wilt"
+ ]
+}

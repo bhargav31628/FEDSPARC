@@ -4,10 +4,10 @@ One run has several architecture families (e.g. mobilenet_v2, mobilenet_v3_small
 model, and weights never cross families. For every family:
   round 0      the initial global model (scripts/start_federated.py)
   round r      every lab downloads global r-1, trains it on its private photos and uploads; the LAST upload triggers FedAvg -> global r
-Averaging is weighted by each lab's photo count. An update is refused unless it fits the global model exactly (see check_update)."""
+How much each lab counts is set by `weighting` (equal, photos or sqrt). An update is refused unless it fits the global model exactly (see check_update)."""
 import io, json, os, re, time
 import torch
-from .aggregation import AggregationError, check_update, fedavg
+from .aggregation import AggregationError, check_update, fedavg, lab_weights
 
 META = ("arch", "d", "anchor_hash", "class_hash")
 
@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS fl_globals(run TEXT, arch TEXT, round INT, n INT, con
     def _finished(self, cfg): return all((self._last(cfg["run"], a) or 0) >= cfg["rounds"] for a in cfg["archs"])
 
     # ---- API ----
-    def start(self, run, labs, archs, rounds, local_epochs=1, lr=1e-3, lr_final=3e-4, restart=False):
+    def start(self, run, labs, archs, rounds, local_epochs=1, lr=1e-3, lr_final=3e-4, weighting="photos", restart=False):
+        lab_weights([1], weighting)                            # refuses an unknown name before the run starts
         for x in [run, *labs, *archs]:
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", x): raise AggregationError(f"bad name {x!r}: use letters, digits, _ and -")
         if not labs or not archs or rounds < 1 or local_epochs < 1 or len(set(labs)) < len(labs) or len(set(archs)) < len(archs): raise AggregationError("need at least one lab, one architecture, one round and one local epoch, without repeats")
@@ -60,7 +61,7 @@ CREATE TABLE IF NOT EXISTS fl_globals(run TEXT, arch TEXT, round INT, n INT, con
             old = self._cfg()
             if old and not self._finished(old) and not restart: raise AggregationError(f"run '{old['run']}' is still going; add --restart to abandon it")
             if self.db.execute("SELECT 1 FROM fl_runs WHERE run=?", (run,)).fetchone(): raise AggregationError(f"run name '{run}' was already used")
-            cfg = dict(run=run, labs=labs, archs=archs, rounds=rounds, local_epochs=local_epochs, lr=lr, lr_final=lr_final)
+            cfg = dict(run=run, labs=labs, archs=archs, rounds=rounds, local_epochs=local_epochs, lr=lr, lr_final=lr_final, weighting=weighting)
             self.db.execute("INSERT INTO fl_runs(run,cfg,ts) VALUES(?,?,?)", (run, json.dumps(cfg), time.time())); self.db.commit(); return cfg
 
     def init_global(self, run, arch, blob, pins):
@@ -97,13 +98,13 @@ CREATE TABLE IF NOT EXISTS fl_globals(run TEXT, arch TEXT, round INT, n INT, con
         """FedAvg for ONE architecture, once every lab's update for its current round is in."""
         run, last = cfg["run"], self._last(cfg["run"], arch)
         if last is None or last >= cfg["rounds"] or not set(cfg["labs"]) <= set(self._received(run, arch, last + 1)): return False
-        rnd = last + 1; paths = [self._path(run, arch, rnd, l) for l in cfg["labs"]]; state, rep = fedavg([unpack(self._read(p)) for p in paths])
+        rnd = last + 1; paths = [self._path(run, arch, rnd, l) for l in cfg["labs"]]; state, rep = fedavg([unpack(self._read(p)) for p in paths], cfg.get("weighting", "photos"))
         blob = pack(state, **{k: rep[k] for k in META}, n=rep["n"], run=run, round=rnd, contributors=rep["contributors"])
         self._write(self._path(run, arch, rnd, "global"), blob)
         self._write(f"{self.models}/global__{arch}.pt", blob)  # the newest global is what the Pis fetch (/model/global)
         self.db.execute("INSERT INTO fl_globals VALUES(?,?,?,?,?,?)", (run, arch, rnd, rep["n"], rep["contributors"], time.time())); self.db.commit()
         for p in paths: os.remove(p)
-        print(f"[server] {arch}: round {rnd}/{cfg['rounds']} averaged from {', '.join(cfg['labs'])} ({rep['n']} photos)", flush=True)
+        print(f"[server] {arch}: round {rnd}/{cfg['rounds']} averaged from {', '.join(cfg['labs'])} ({rep['n']} photos, weights {rep['weights']})", flush=True)
         return True
 
     def global_blob(self, run, arch, rnd):

@@ -34,6 +34,8 @@ Evidence: at N=2 both are identical (0.804 vs 0.803); the grouped version wins f
 
 10. **Averaging every local epoch** instead of once: a single average erased the classes only one lab holds (see README, Federated rounds).
 
+11. **Equal lab weights, logit adjustment, partial AdaBN, stepwise class selection**: see README, "Class imbalance, different labs, and new farms".
+
 ## Directory map
 `common/` anchors, models, transforms, data · `stage1/` teachers, students, distillation, aggregation, federation (server-side rounds), adabn · `stage2/` quantization, packets/ledger, grouping ·
 `stage3/` em, cold_start, class_selection, adaptation, audit · `devices/` server, jetson_lab, raspberry_farm · `communication/` schemas, api · `pipeline.py` the recurring loop on embeddings.

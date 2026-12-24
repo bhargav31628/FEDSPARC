@@ -57,8 +57,8 @@ def test_two_jetsons_two_students_one_mac(tmp_path):
     t = str(tmp_path); root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); repo = f"{t}/repo"; port = 8125; url = f"http://127.0.0.1:{port}"
     import shutil; shutil.copytree(root, repo, ignore=shutil.ignore_patterns("datasets", "checkpoints", "results", ".git", ".venv", "fedsparc_data", "__pycache__", ".pytest_cache")); os.makedirs(f"{repo}/checkpoints")
     json.dump({"classes": CLASSES}, open(f"{repo}/configs/class_mapping.json", "w")); p = f"{repo}/configs/experiment.yaml"; ex = yaml.safe_load(open(p))
-    ex.update(embedding_dim=16, image_size=32); ex["server"] = dict(url=url, key="k"); ex["federated"].update(rounds=3, pretrained=False); yaml.safe_dump(ex, open(p, "w"))
-    D = f"{repo}/datasets/demo"; make_images(f"{D}/lab1", CLASSES[:4], 30, 1); make_images(f"{D}/lab2", CLASSES[2:], 30, 2); make_images(f"{D}/lab1_val", CLASSES[:4], 5, 5)
+    ex.update(embedding_dim=16, image_size=32, class_mapping="configs/class_mapping.json"); ex["server"] = dict(url=url, key="k"); ex["federated"].update(rounds=3, pretrained=False); yaml.safe_dump(ex, open(p, "w"))
+    D = f"{repo}/datasets/field"; make_images(f"{D}/lab1", CLASSES[:4], 30, 1); make_images(f"{D}/lab2", CLASSES[2:], 30, 2); make_images(f"{D}/lab1_val", CLASSES[:4], 5, 5)
     for i, f in enumerate(("farm1", "farm2")): make_images(f"{D}/{f}/images", CLASSES[1:5], 10, 3 + i)
     env = {**os.environ, "FEDSPARC_DATA": f"{t}/srv", "FEDSPARC_KEY": "k", "OMP_NUM_THREADS": "1"}; py = sys.executable
     run = lambda *c: subprocess.run([py, *c], cwd=repo, env=env, capture_output=True, text=True, timeout=600)

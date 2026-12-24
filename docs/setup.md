@@ -37,10 +37,12 @@ python scripts/train_lab2.py --pretrained          # on Jetson 2
 Each one trains its teacher, joins the federated rounds, then sends its class packet. They wait for each other through the Mac.
 If a Jetson stops, run the same command with `--skip-teacher` instead of `--pretrained`: it continues from the current round.
 
+Default data: `python scripts/build_field_data.py` on the Mac (Tanzania for lab 1, Ghana for lab 2, unseen mixtures for the farms). Suggested first run: `start_federated.py --rounds 8`, then `--epochs 4` on both labs. For the older PlantVillage/PlantDoc data set `class_mapping: configs/class_mapping.json` and the `datasets/twolab/...` paths again.
+
 ## 4. Pis, after both Jetsons print "all done"
 ```bash
 python -m fedsparc.devices.raspberry_farm fetch --farm farm1       # farm2 on Pi 2
-python -m fedsparc.devices.raspberry_farm run --farm farm1 --labels datasets/demo/farm1_labeled
+python -m fedsparc.devices.raspberry_farm run --farm farm1 --labels datasets/field/farm1_labeled
 ```
 
 ## Where results land
