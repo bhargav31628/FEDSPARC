@@ -2,6 +2,7 @@
 import io, numpy as np, requests
 from ..stage2.packets import make_packet
 from ..stage3.em import em, predict, mix_ll
+from ..stage3.class_selection import select_classes
 
 class Client:
     def __init__(self, server, name, role="lab", key="change-me", arch="", hw="", timeout=120):
@@ -24,8 +25,12 @@ class Client:
     def pull(self, version="v1", M=6, exclude=""):
         z = np.load(io.BytesIO(self._get("/pool", params=dict(version=version, M=M, exclude=exclude)).content))
         return dict(P=z["P"].astype(np.float64), avail=z["avail"], labs=[str(x) for x in z["labs"]], group_of=z["group_of"], mode=str(z["mode"]))
-    def fit(self, Z, version="v1", M=6, post_demand=True):
-        pl = self.pull(version, M); pi, a, kap = em(Z, pl["P"], pl["avail"]); pl.update(pi=pi, a=a, kap=kap)
+    def fit(self, Z, version="v1", M=6, post_demand=True, thr=0.0):
+        """thr > 0: narrow down to the farm's own classes in steps, and predict only those (stage3/class_selection.py)."""
+        pl = self.pull(version, M)
+        if thr > 0: keep, pi, a, kap = select_classes(Z, pl["P"], pl["avail"], thr); pl["avail"] = pl["avail"] & keep[None]
+        else: pi, a, kap = em(Z, pl["P"], pl["avail"])
+        pl.update(pi=pi, a=a, kap=kap)
         if post_demand: self._post("/demand", json=dict(farm=self.name, pi=pi.tolist()))
         return pl
     def predict(self, m, Z): return predict(Z, m["P"], m["avail"], m["pi"], m["a"], m["kap"])

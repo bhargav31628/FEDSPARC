@@ -13,7 +13,7 @@ MacBook (server) · 2× Jetson (labs, one teacher and two students each) · 2× 
 ## Quick start (no hardware, 2 minutes)
 ```bash
 pip install -r requirements.txt
-python -m pytest -q tests                                              # 30 tests incl. the full 2-lab, 2-student federated run
+python -m pytest -q tests                                              # 39 tests incl. the full 2-lab, 2-student federated run
 python scripts/evaluate.py --synthetic N=100,bad_frac=0.2,bad_kind=mixed --seeds 3
 python scripts/run_synthetic_suite.py --worlds 120 --part 0 --parts 1   # random worlds -> results/*.csv
 python scripts/run_synthetic_suite.py --summarize
@@ -23,6 +23,18 @@ python scripts/run_synthetic_suite.py --summarize
 Per architecture, independently: the Mac hands out global model r-1 → both Jetsons train it on their private photos → they upload weights → the Mac averages them, weighted by photo count → global r. V2 is only ever averaged with V2, and V3-Small with V3-Small; an update with other parameter names, shapes, anchors or classes is refused.
 Server logic: `fedsparc/stage1/federation.py`. Client loop: `fedsparc/devices/jetson_lab.py`. Settings: `federated:` in `configs/experiment.yaml`.
 Student **weights** leave the labs every round; photos and teachers never do. Weights are sent unencrypted over HTTP, so use a private network.
+
+## Class imbalance, different labs, and new farms
+| problem | what the code does | setting |
+|---|---|---|
+| A 5000-photo class crowds out a 300-photo class | logit adjustment in the teacher and student losses | `stage1.balance` |
+| A lab teaches "never" for classes it does not have | those classes are left out of that lab's losses | same |
+| The lab with more photos drowns out the other one | every lab counts the same in the average | `federated.weighting` |
+| Classic AdaBN takes over a small farm's odd statistics | only a quarter of the way | `stage3.adabn_strength` |
+| A farm has only some of the classes | classes are dropped in steps, and only kept ones are predicted | `stage3.class_threshold` |
+
+Farms are never seen before deployment: their photos arrive unlabelled, stay on the Pi, and are used only there. `stage3.self_train` (fine-tuning on them) is experimental and off.
+Development check (EfficientNet-Lite0 as teacher and student, 112 px, 4319 training photos, 1 seed, old method -> new method): clean farm 48.6% -> 65.3%, field farm 20.3% -> 60.3%. The settings were chosen on these same farms, so this is NOT a result to report; report runs on the rig, and use other farms or several seeds for the paper.
 
 ## Status (honest)
 | piece | status |

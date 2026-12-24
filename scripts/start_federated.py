@@ -14,7 +14,7 @@ from fedsparc.stage1.federation import pack
 
 def show(st):
     if not st["run"]: print("No federated run yet."); return
-    print(f"run '{st['run']}' | labs {', '.join(st['labs'])} | {'finished' if st['done'] else 'running'}")
+    print(f"run '{st['run']}' | labs {', '.join(st['labs'])}, weighted {st.get('weighting', 'photos')} | {'finished' if st['done'] else 'running'}")
     for a, f in st["families"].items():
         wait = "" if f["done"] else f" | round {f['next_round']}: have {f['received'] or 'nothing'}, waiting for {[l for l in st['labs'] if l not in f['received']]}"
         print(f"  {a:20s} {f['global_round']}/{st['rounds']} rounds averaged | {f['uploaded_bytes']/1e6:.1f} MB received{wait}")
@@ -22,7 +22,7 @@ def show(st):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--server", default="http://127.0.0.1:8000"); ap.add_argument("--config"); ap.add_argument("--run"); ap.add_argument("--rounds", type=int); ap.add_argument("--archs", nargs="+")
-    ap.add_argument("--no-pretrained", action="store_true"); ap.add_argument("--restart", action="store_true"); ap.add_argument("--status", action="store_true"); a = ap.parse_args(argv)
+    ap.add_argument("--weighting", choices=["equal", "photos", "sqrt"]); ap.add_argument("--no-pretrained", action="store_true"); ap.add_argument("--restart", action="store_true"); ap.add_argument("--status", action="store_true"); a = ap.parse_args(argv)
     R = repo_root(); ex = load_yaml(a.config or f"{R}/configs/experiment.yaml"); f = ex["federated"]
     try:
         cl = Client(a.server, "mac", "server", server_key(ex), hw="MacBook")
@@ -36,7 +36,7 @@ def main(argv=None):
         for arch in archs:                                     # build first: a failed weight download must not leave a half-made run
             torch.manual_seed(ex.get("student_init_seed", 0)); m = EmbedNet(arch, d, pre, ex["scale"]); blobs[arch] = pack(m.state_dict(), arch=arch, d=d, anchor_hash=ah, class_hash=ch, n=0)
             print(f"{arch}: {count_params(m)/1e6:.1f} M parameters, {'ImageNet weights' if pre else 'random weights'}, {len(blobs[arch])/1e6:.1f} MB per transfer")
-        cfg = cl.fl_start(run=a.run or time.strftime("run_%Y%m%d_%H%M%S"), labs=f["labs"], archs=archs, rounds=a.rounds or f["rounds"], local_epochs=f["local_epochs"], lr=f["lr"], lr_final=f["lr_final"], restart=a.restart)
+        cfg = cl.fl_start(run=a.run or time.strftime("run_%Y%m%d_%H%M%S"), labs=f["labs"], archs=archs, rounds=a.rounds or f["rounds"], local_epochs=f["local_epochs"], lr=f["lr"], lr_final=f["lr_final"], weighting=a.weighting or f.get("weighting", "photos"), restart=a.restart)
         cl._post("/config", json=dict(C=len(names), d=d, anchor_hash=ah, class_hash=ch))
         for arch, b in blobs.items(): cl.fl_init(cfg["run"], arch, b)
     except requests.HTTPError as e: raise SystemExit(f"The server refused: {e}")

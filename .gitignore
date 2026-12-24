@@ -39,3 +39,6 @@ configs/experiment.local.yaml
 results/*
 !results/.gitkeep
 !results/README.md
+
+# Original dataset downloads (scripts/build_field_data.py)
+/raw/

@@ -6,25 +6,25 @@ devices:
     hw: "Jetson #1"
     teacher: resnet18
     students: [mobilenet_v2, mobilenet_v3_small]
-    data: datasets/demo/lab1
-    val: datasets/demo/lab1_val          # optional, used only to report accuracy
+    data: datasets/field/lab1
+    val: datasets/field/lab1_val          # optional, used only to report accuracy
   lab2:
     role: lab
     hw: "Jetson #2"
     teacher: resnet50
     students: [mobilenet_v2, mobilenet_v3_small]
-    data: datasets/demo/lab2
-    val: datasets/demo/lab2_val
+    data: datasets/field/lab2
+    val: datasets/field/lab2_val
   farm1:
     role: farm
     hw: "Raspberry Pi #1"
     student: mobilenet_v3_small
-    data: datasets/demo/farm1/images
+    data: datasets/field/farm1/images
   farm2:
     role: farm
     hw: "Raspberry Pi #2"
     student: mobilenet_v2
-    data: datasets/demo/farm2/images
+    data: datasets/field/farm2/images
 server:
   hw: "MacBook Air (central server)"
   port: 8000
