@@ -14,6 +14,16 @@ def validate(models):
             if v.shape != ref["state"][k].shape: raise AggregationError(f"shape mismatch for {k}")
     if any(m["n"] <= 0 for m in models): raise AggregationError("every contributor needs n > 0")
 
+def check_update(state, ref):
+    """Reject a client's weights unless they have exactly the global model's parameters: same names, shapes, dtypes, and no NaN/inf."""
+    if set(state) != set(ref):
+        raise AggregationError(f"different parameter names (missing {sorted(set(ref) - set(state))[:3]}, unexpected {sorted(set(state) - set(ref))[:3]})")
+    for k, r in ref.items():
+        v = state[k]
+        if not torch.is_tensor(v) or v.shape != r.shape: raise AggregationError(f"shape mismatch for {k}: {tuple(getattr(v, 'shape', ()))} vs {tuple(r.shape)}")
+        if v.dtype != r.dtype: raise AggregationError(f"dtype mismatch for {k}: {v.dtype} vs {r.dtype}")
+        if v.dtype.is_floating_point and not torch.isfinite(v).all(): raise AggregationError(f"NaN or infinity in {k}: training diverged, lower the learning rate")
+
 def fedavg(models):
     """theta_G = sum_j (n_j / N) theta_j. Integer buffers (num_batches_tracked) are summed. Returns (state_dict, report)."""
     validate(models); N = float(sum(m["n"] for m in models)); out = {}

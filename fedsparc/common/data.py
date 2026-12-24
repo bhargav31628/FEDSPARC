@@ -47,4 +47,4 @@ def save_ckpt(path, model, meta):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True); torch.save(dict(state=model.state_dict(), **meta), path)
 
 def load_ckpt(path, build, device="cpu"):
-    ck = torch.load(path, map_location=device, weights_only=False); m = build(ck["arch"], ck["d"]); m.load_state_dict(ck["state"]); return m, ck
+    ck = torch.load(path, map_location=device, weights_only=True); m = build(ck["arch"], ck["d"]); m.load_state_dict(ck["state"]); return m, ck

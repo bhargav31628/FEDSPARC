@@ -2,7 +2,7 @@
   python -m fedsparc.devices.raspberry_farm run --farm farm1 --images datasets/farm1 [--labels datasets/farm1_labeled] [--audit]
 NOTE: written before the hardware arrived - the CPU path is tested with a tiny model, MobileNet on a real Pi is not."""
 import argparse, json, os, numpy as np, torch
-from ..common.config import load_yaml, load_class_names, repo_root
+from ..common.config import load_yaml, load_class_names, repo_root, server_url, server_key
 from ..common.anchors import etf_anchors, anchor_hash
 from ..common.models import EmbedNet
 from ..common.transforms import eval_tf
@@ -18,10 +18,11 @@ def main(argv=None):
     R = repo_root(); ex = load_yaml(a.config or f"{R}/configs/experiment.yaml"); dev = load_yaml(f"{R}/configs/devices.yaml")["devices"].get(a.farm, {}); device = pick_device(a.device)
     names = load_class_names(os.path.join(R, ex["class_mapping"])); C = len(names); A = etf_anchors(C, ex["embedding_dim"], ex["anchor_seed"]); size = ex.get("image_size", 224)
     arch = a.arch or dev.get("student", "mobilenet_v2"); ck = a.ckpt or f"{R}/checkpoints/{a.farm}_{arch}.pt"; build = lambda ar, dd: EmbedNet(ar, dd, False, ex["scale"])
-    cl = Client(a.server or ex["server"]["url"], a.farm, "farm", ex["server"]["key"], arch, dev.get("hw", ""))
+    cl = Client(server_url(ex, a.server), a.farm, "farm", server_key(ex), arch, dev.get("hw", ""))
     if a.cmd == "fetch":
-        tmp = cl.download_model(arch, ck + ".dl"); g = torch.load(tmp, map_location="cpu", weights_only=False); assert g["anchor_hash"] == anchor_hash(A), "global student uses different anchors"
+        tmp = cl.download_model(arch, ck + ".dl"); g = torch.load(tmp, map_location="cpu", weights_only=True); assert g["anchor_hash"] == anchor_hash(A), "global student uses different anchors"
         os.replace(tmp, ck); print("downloaded global", arch, "->", ck); return
+    a.images = a.images or os.path.join(R, dev["data"])
     m, meta = load_ckpt(ck, build, device)
     if not a.no_adabn: print("AdaBN:", adabn(m, loader(UnlabeledFolder(a.images, eval_tf(size), a.max_images), a.bs, False, 2), device))
     Z, _ = embed(m, loader(UnlabeledFolder(a.images, eval_tf(size), a.max_images), a.bs, False, 2), device); Z = Z.astype(np.float64)

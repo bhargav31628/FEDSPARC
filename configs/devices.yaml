@@ -1,8 +1,30 @@
-# Hardware plan. Labs = Jetsons (ResNet-50 teachers), farms = Raspberry Pis (MobileNet students).
-# "MobileNet V18" in the deck is not a real torchvision model: mobilenet_v2 is the default, mobilenet_v3_small is the lighter option.
+# Hardware plan. Labs = Jetsons (one teacher, TWO students each), farms = Raspberry Pis (one student each).
+# The Mac averages the students per architecture: V2 only with V2, V3-Small only with V3-Small.
 devices:
-  lab1:  {role: lab,  hw: "Jetson #1", teacher: resnet50, student: mobilenet_v2, data: datasets/lab1}
-  lab2:  {role: lab,  hw: "Jetson #2", teacher: resnet50, student: mobilenet_v2, data: datasets/lab2}
-  farm1: {role: farm, hw: "Raspberry Pi #1", student: mobilenet_v2, data: datasets/farm1/images}
-  farm2: {role: farm, hw: "Raspberry Pi #2", student: mobilenet_v2, data: datasets/farm2/images}
-server: {hw: "MacBook Air (central server)", port: 8000}
+  lab1:
+    role: lab
+    hw: "Jetson #1"
+    teacher: resnet18
+    students: [mobilenet_v2, mobilenet_v3_small]
+    data: datasets/demo/lab1
+    val: datasets/demo/lab1_val          # optional, used only to report accuracy
+  lab2:
+    role: lab
+    hw: "Jetson #2"
+    teacher: resnet50
+    students: [mobilenet_v2, mobilenet_v3_small]
+    data: datasets/demo/lab2
+    val: datasets/demo/lab2_val
+  farm1:
+    role: farm
+    hw: "Raspberry Pi #1"
+    student: mobilenet_v3_small
+    data: datasets/demo/farm1/images
+  farm2:
+    role: farm
+    hw: "Raspberry Pi #2"
+    student: mobilenet_v2
+    data: datasets/demo/farm2/images
+server:
+  hw: "MacBook Air (central server)"
+  port: 8000

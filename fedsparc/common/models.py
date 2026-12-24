@@ -1,4 +1,5 @@
 """Backbones + shared-space embedding wrapper. Every model outputs a unit-norm d-dim embedding z and anchor logits s * z @ A^T."""
+import os, sys
 import torch, torch.nn as nn, torch.nn.functional as F
 
 ARCHS = ["tinycnn", "resnet18", "resnet50", "mobilenet_v2", "mobilenet_v3_small", "efficientnet_b0", "densenet121", "ghostnet"]
@@ -18,6 +19,8 @@ def make_backbone(arch, pretrained=False):
     if arch == "ghostnet":
         import timm; m = timm.create_model("ghostnet_100", pretrained=pretrained, num_classes=0); return m, m.num_features
     import torchvision as tv
+    if pretrained and sys.platform == "darwin":                # python.org Python on a Mac has no root certificates for the download
+        import certifi; os.environ.setdefault("SSL_CERT_FILE", certifi.where())
     m = tv.models.get_model(arch, weights="DEFAULT" if pretrained else None)
     if arch.startswith("resnet"): dim = m.fc.in_features; m.fc = nn.Identity()
     elif arch.startswith("mobilenet"): dim = [l for l in m.classifier if isinstance(l, nn.Linear)][0].in_features; m.classifier = nn.Identity()

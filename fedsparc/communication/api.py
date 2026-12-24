@@ -7,8 +7,15 @@ class Client:
     def __init__(self, server, name, role="lab", key="change-me", arch="", hw="", timeout=120):
         self.url, self.name, self.h, self.t = server.rstrip("/"), name, {"X-Key": key}, timeout
         self._post("/register", json=dict(name=name, role=role, arch=arch, hw=hw))
-    def _post(self, p, **kw): r = requests.post(self.url + p, headers=self.h, timeout=self.t, **kw); r.raise_for_status(); return r
-    def _get(self, p, **kw): r = requests.get(self.url + p, headers=self.h, timeout=self.t, **kw); r.raise_for_status(); return r
+    def _send(self, method, p, **kw):
+        r = requests.request(method, self.url + p, headers=self.h, timeout=self.t, **kw)
+        if r.status_code >= 400:                               # show the server's reason, not only the status code
+            try: why = r.json().get("detail", r.text)
+            except ValueError: why = r.text
+            raise requests.HTTPError(f"{r.status_code} from {p}: {why}", response=r)
+        return r
+    def _post(self, p, **kw): return self._send("POST", p, **kw)
+    def _get(self, p, **kw): return self._send("GET", p, **kw)
     def status(self): return self._get("/status").json()
     def bitplan(self, C, bbar=4.0): return np.array(self._get("/bitplan", params=dict(C=C, bbar=bbar)).json()["bits"])
     def upload_packet(self, X, y, C, bbar=4.0, version="v1", anchor_hash="", rng=None):
@@ -40,5 +47,11 @@ class Client:
     def upload_model(self, path, n, arch, d, anchor_hash, class_hash):
         return self._post("/model/upload", params=dict(lab=self.name, arch=arch, n=n, d=d, anchor_hash=anchor_hash, class_hash=class_hash), data=open(path, "rb").read()).json()
     def aggregate(self, arch): return self._post("/model/aggregate", params=dict(arch=arch)).json()
+    # ---- federated rounds (Mac = server, Jetsons = clients) ----
+    def fl_start(self, **cfg): return self._post("/fl/start", json=cfg).json()
+    def fl_init(self, run, arch, blob): return self._post("/fl/init", params=dict(run=run, arch=arch), data=blob).json()
+    def fl_status(self): return self._get("/fl/status").json()
+    def fl_global(self, run, arch, round): return self._get("/fl/global", params=dict(run=run, arch=arch, round=round)).content
+    def fl_update(self, run, arch, round, blob): return self._post("/fl/update", params=dict(run=run, arch=arch, round=round, lab=self.name), data=blob).json()
     def download_model(self, arch, path):
         open(path, "wb").write(self._get("/model/global", params=dict(arch=arch)).content); return path
