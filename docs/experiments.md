@@ -3,7 +3,7 @@
 All numbers below are produced by scripts in this repo and saved in `results/`. Report mean over seeds and paired tests, never single runs.
 
 ## E0 Unit tests (must be green before anything else)
-`python -m pytest -q tests` (25 tests: anchors, distillation, FedAvg, AdaBN, quantizer, ledger exactness, grouping, EM, full HTTP flow).
+`python -m pytest -q tests` (30 tests: anchors, distillation, FedAvg, AdaBN, quantizer, ledger exactness, grouping, EM, full HTTP flow, federated rounds).
 
 ## E1 Synthetic stress suite (done, no hardware)
 `python scripts/run_synthetic_suite.py --worlds 120 --part 0 --parts 2` (run two parts in parallel) then `--summarize`.

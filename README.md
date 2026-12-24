@@ -2,22 +2,27 @@
 
 Federated domain adaptation for crop-disease recognition across heterogeneous devices: labs contribute **tiny quantized class packets** instead of data or models, the server keeps a **ledger with exact retraction**, and each farm runs **EM** to discover its own class mix and which contributors to trust, then audits, adapts and predicts.
 
-* **Stage 1** shared ETF geometry → teacher (ResNet-50) → distilled student (MobileNet) → FedAvg per architecture → AdaBN on the farm
+* **Stage 1** shared ETF geometry → teacher (ResNet-18 on lab 1, ResNet-50 on lab 2) → each lab trains MobileNetV2 **and** MobileNetV3-Small in federated rounds → FedAvg per architecture on the Mac → AdaBN on the farm
 * **Stage 2** class packets (count, embedding sum) → stochastic-rounding quantizer → reverse water-filling → ledger → contributor grouping (N ≥ 50) → pooling by addition
 * **Stage 3** EM (class shares, group trust, κ) → retained classes → audit/retraction → selective adaptation → prediction
 * **Mode switch**: N < 50 labs → per-lab trust (FedHPDA mode, M=N); N ≥ 50 → grouped trust. One algorithm, one knob.
 
 ## Rig
-MacBook (server) · 2× Jetson (labs, ResNet-50 teachers) · 2× Raspberry Pi (farms, MobileNet students). See `docs/setup.md`.
+MacBook (server) · 2× Jetson (labs, one teacher and two students each) · 2× Raspberry Pi (farms, MobileNet students). See `docs/setup.md`.
 
 ## Quick start (no hardware, 2 minutes)
 ```bash
 pip install -r requirements.txt
-python -m pytest -q tests                                              # 25 tests incl. a full HTTP flow with tiny models
+python -m pytest -q tests                                              # 30 tests incl. the full 2-lab, 2-student federated run
 python scripts/evaluate.py --synthetic N=100,bad_frac=0.2,bad_kind=mixed --seeds 3
 python scripts/run_synthetic_suite.py --worlds 120 --part 0 --parts 1   # random worlds -> results/*.csv
 python scripts/run_synthetic_suite.py --summarize
 ```
+
+## Federated rounds
+Per architecture, independently: the Mac hands out global model r-1 → both Jetsons train it on their private photos → they upload weights → the Mac averages them, weighted by photo count → global r. V2 is only ever averaged with V2, and V3-Small with V3-Small; an update with other parameter names, shapes, anchors or classes is refused.
+Server logic: `fedsparc/stage1/federation.py`. Client loop: `fedsparc/devices/jetson_lab.py`. Settings: `federated:` in `configs/experiment.yaml`.
+Student **weights** leave the labs every round; photos and teachers never do. Weights are sent unencrypted over HTTP, so use a private network.
 
 ## Status (honest)
 | piece | status |

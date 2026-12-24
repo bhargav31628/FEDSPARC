@@ -32,6 +32,8 @@ Evidence: at N=2 both are identical (0.804 vs 0.803); the grouped version wins f
 8. **Same initial weights for all students** (FedAvg of independent inits destroyed the model in the end-to-end test: 0.5 → 1.0).
 9. N-adaptive mode switch (this release).
 
+10. **Averaging every local epoch** instead of once: a single average erased the classes only one lab holds (see README, Federated rounds).
+
 ## Directory map
-`common/` anchors, models, transforms, data · `stage1/` teachers, students, distillation, aggregation, adabn · `stage2/` quantization, packets/ledger, grouping ·
+`common/` anchors, models, transforms, data · `stage1/` teachers, students, distillation, aggregation, federation (server-side rounds), adabn · `stage2/` quantization, packets/ledger, grouping ·
 `stage3/` em, cold_start, class_selection, adaptation, audit · `devices/` server, jetson_lab, raspberry_farm · `communication/` schemas, api · `pipeline.py` the recurring loop on embeddings.

@@ -13,7 +13,14 @@ server:
   key: change-me            # <- same value as FEDSPARC_KEY on the Mac
 stage1:
   teacher_epochs: 10
-  distill: {epochs: 5, alpha: 1.0, beta: 1.0, gamma: 1.0, T: 2.0}
+  distill: {epochs: 5, alpha: 1.0, beta: 1.0, gamma: 1.0, T: 2.0}   # epochs: only for the one-shot `distill` command
+federated:                # synchronous rounds run by the Mac; read once by scripts/start_federated.py
+  rounds: 12
+  local_epochs: 1         # epochs each Jetson trains between two averages (more = classes held by one lab get lost)
+  labs: [lab1, lab2]      # a round closes only when every lab listed here has uploaded
+  pretrained: true        # start the global students from ImageNet weights
+  lr: 0.001
+  lr_final: 0.0003        # used for the last quarter of the rounds
 stage3:
   M: 6                    # group cap in group mode
   delta: auto             # retained-class threshold (validated; 0.02-0.1 typical)

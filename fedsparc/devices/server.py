@@ -2,9 +2,10 @@
 State is kept in $FEDSPARC_DATA (default ./fedsparc_data): packets as files, ledger + votes in sqlite, Stage-1 models as files. Restart-safe."""
 import io, os, sqlite3, time, threading
 import numpy as np
+from fastapi.concurrency import run_in_threadpool
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from .. import N_THR
-from ..communication.schemas import Register, ServerConfig, Retract, Vote, Demand
+from ..communication.schemas import Register, ServerConfig, Retract, Vote, Demand, FedStart
 from ..stage2.packets import read_packet, read_header
 from ..stage2.grouping import group, pool
 from ..stage2.quantization import allocate, demand_floor
@@ -129,7 +130,7 @@ def model_aggregate(arch: str, x_key: str = Header("")):
     auth(x_key)
     with lock: rows = db.execute("SELECT lab,n,d,anchor_hash,class_hash,path FROM models WHERE arch=?", (arch,)).fetchall()
     if not rows: raise HTTPException(404, f"no uploaded {arch} students")
-    models = [dict(state=torch.load(r[5], map_location="cpu", weights_only=False)["state"], arch=arch, d=r[2], anchor_hash=r[3], class_hash=r[4], n=r[1]) for r in rows]
+    models = [dict(state=torch.load(r[5], map_location="cpu", weights_only=True)["state"], arch=arch, d=r[2], anchor_hash=r[3], class_hash=r[4], n=r[1]) for r in rows]
     try: state, rep = fedavg(models)
     except AggregationError as e: raise HTTPException(409, str(e))
     torch.save(dict(state=state, arch=arch, d=rep["d"], anchor_hash=rep["anchor_hash"], class_hash=rep["class_hash"], n=rep["n"]), f"{DATA}/models/global__{arch}.pt"); return rep
@@ -139,3 +140,38 @@ def model_global(arch: str, x_key: str = Header("")):
     auth(x_key); p = f"{DATA}/models/global__{arch}.pt"
     if not os.path.exists(p): raise HTTPException(404, "not aggregated yet")
     return Response(open(p, "rb").read(), media_type="application/octet-stream")
+
+# ---------------- Federated rounds: Mac hands out the global students, Jetsons send updates, one independent FedAvg per architecture ----------------
+_fed = None
+def fed():
+    global _fed
+    with lock:
+        if _fed is None:
+            from ..stage1.federation import RoundManager       # needs torch, which the packet-only server does not
+            _fed = RoundManager(db, lock, DATA)
+    return _fed
+
+def _fl(fn, *a):
+    from ..stage1.aggregation import AggregationError
+    try: return fn(*a)
+    except AggregationError as e: raise HTTPException(409, str(e))
+
+@app.post("/fl/start")
+def fl_start(b: FedStart, x_key: str = Header("")): auth(x_key); return _fl(lambda: fed().start(**b.model_dump()))
+
+@app.post("/fl/init")
+async def fl_init(request: Request, run: str, arch: str, x_key: str = Header("")):
+    auth(x_key); blob = await request.body(); pins = {k: kv(k) for k in ("anchor_hash", "class_hash")}
+    return await run_in_threadpool(_fl, lambda: fed().init_global(run, arch, blob, pins))
+
+@app.post("/fl/update")
+async def fl_update(request: Request, run: str, arch: str, round: int, lab: str, x_key: str = Header("")):
+    auth(x_key); blob = await request.body()
+    return await run_in_threadpool(_fl, lambda: fed().receive(run, arch, round, lab, blob))
+
+@app.get("/fl/status")
+def fl_status(x_key: str = Header("")): auth(x_key); return _fl(lambda: fed().status())
+
+@app.get("/fl/global")
+def fl_global(run: str, arch: str, round: int, x_key: str = Header("")):
+    auth(x_key); return Response(_fl(lambda: fed().global_blob(run, arch, round)), media_type="application/octet-stream")
